@@ -23,6 +23,7 @@ export default function ClientDashboard() {
   const [dispatchSummary, setDispatchSummary] = useState([])
   const [loadingDispatch, setLoadingDispatch] = useState(true)
   const [totalDispatchedAllTime, setTotalDispatchedAllTime] = useState(0)
+  const [totalLeakAllTime, setTotalLeakAllTime] = useState(0)
 
   // Today's date shows live current stock. Any past date shows that date's
   // frozen historical balance (via stock_balance_as_of), so picking an
@@ -91,6 +92,18 @@ export default function ClientDashboard() {
     loadAllTimeDispatched()
   }, [])
 
+  // All-time cumulative leak/damage volume (litres) — every leak ever
+  // logged, not scoped to the selected date (leaked bottles stay in the
+  // warehouse indefinitely, same reasoning as the Packaging Tally's leak total).
+  useEffect(() => {
+    async function loadAllTimeLeak() {
+      const { data } = await supabase.from('leak_entries').select('quantity, skus(size_ml)')
+      const totalMl = (data || []).reduce((sum, r) => sum + r.quantity * (r.skus?.size_ml || 0), 0)
+      setTotalLeakAllTime(totalMl / 1000)
+    }
+    loadAllTimeLeak()
+  }, [])
+
   const totalStock = useMemo(() => stock.reduce((sum, r) => sum + r.quantity, 0), [stock])
   const totalMl = useMemo(
     () => stock.reduce((sum, r) => sum + r.quantity * (r.skus?.size_ml || 0), 0),
@@ -136,6 +149,10 @@ export default function ClientDashboard() {
         <div className="stat-tile">
           <span className="stat-tile-label">Total volume dispatched (all-time)</span>
           <span className="stat-tile-value">{totalDispatchedAllTime.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-tile-label">Total volume leaked/damaged (all-time)</span>
+          <span className="stat-tile-value">{totalLeakAllTime.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span>
         </div>
         <div className="stat-tile">
           <span className="stat-tile-label">SKUs tracked</span>
