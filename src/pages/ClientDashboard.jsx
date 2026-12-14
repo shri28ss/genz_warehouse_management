@@ -22,6 +22,7 @@ export default function ClientDashboard() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10))
   const [dispatchSummary, setDispatchSummary] = useState([])
   const [loadingDispatch, setLoadingDispatch] = useState(true)
+  const [totalDispatchedAllTime, setTotalDispatchedAllTime] = useState(0)
 
   // Today's date shows live current stock. Any past date shows that date's
   // frozen historical balance (via stock_balance_as_of), so picking an
@@ -71,6 +72,23 @@ export default function ClientDashboard() {
     loadDispatch()
   }, [selectedDate])
 
+  // All-time cumulative dispatched total — every order that has ever left
+  // the warehouse, not scoped to the selected date.
+  useEffect(() => {
+    async function loadAllTimeDispatched() {
+      const { data } = await supabase
+        .from('orders')
+        .select('order_lines(quantity)')
+        .eq('status', 'dispatched')
+      const total = (data || []).reduce(
+        (sum, o) => sum + (o.order_lines || []).reduce((s, l) => s + l.quantity, 0),
+        0
+      )
+      setTotalDispatchedAllTime(total)
+    }
+    loadAllTimeDispatched()
+  }, [])
+
   const totalStock = useMemo(() => stock.reduce((sum, r) => sum + r.quantity, 0), [stock])
   const totalMl = useMemo(
     () => stock.reduce((sum, r) => sum + r.quantity * (r.skus?.size_ml || 0), 0),
@@ -112,6 +130,10 @@ export default function ClientDashboard() {
         <div className="stat-tile">
           <span className="stat-tile-label">Units dispatched — {selectedDate}</span>
           <span className="stat-tile-value">{totalDispatchedToday.toLocaleString()}</span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-tile-label">Total units dispatched (all-time)</span>
+          <span className="stat-tile-value">{totalDispatchedAllTime.toLocaleString()}</span>
         </div>
         <div className="stat-tile">
           <span className="stat-tile-label">SKUs tracked</span>
