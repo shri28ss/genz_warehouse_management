@@ -72,19 +72,21 @@ export default function ClientDashboard() {
     loadDispatch()
   }, [selectedDate])
 
-  // All-time cumulative dispatched total — every order that has ever left
-  // the warehouse, not scoped to the selected date.
+  // All-time cumulative dispatched volume (litres) — every order that has
+  // ever left the warehouse, not scoped to the selected date. Volume (not
+  // bottle count) since different SKUs are different sizes.
   useEffect(() => {
     async function loadAllTimeDispatched() {
       const { data } = await supabase
         .from('orders')
-        .select('order_lines(quantity)')
+        .select('order_lines(quantity, skus(size_ml))')
         .eq('status', 'dispatched')
-      const total = (data || []).reduce(
-        (sum, o) => sum + (o.order_lines || []).reduce((s, l) => s + l.quantity, 0),
+      const totalMl = (data || []).reduce(
+        (sum, o) =>
+          sum + (o.order_lines || []).reduce((s, l) => s + l.quantity * (l.skus?.size_ml || 0), 0),
         0
       )
-      setTotalDispatchedAllTime(total)
+      setTotalDispatchedAllTime(totalMl / 1000)
     }
     loadAllTimeDispatched()
   }, [])
@@ -132,8 +134,8 @@ export default function ClientDashboard() {
           <span className="stat-tile-value">{totalDispatchedToday.toLocaleString()}</span>
         </div>
         <div className="stat-tile">
-          <span className="stat-tile-label">Total units dispatched (all-time)</span>
-          <span className="stat-tile-value">{totalDispatchedAllTime.toLocaleString()}</span>
+          <span className="stat-tile-label">Total volume dispatched (all-time)</span>
+          <span className="stat-tile-value">{totalDispatchedAllTime.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span>
         </div>
         <div className="stat-tile">
           <span className="stat-tile-label">SKUs tracked</span>
