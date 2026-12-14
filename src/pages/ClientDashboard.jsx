@@ -24,6 +24,7 @@ export default function ClientDashboard() {
   const [loadingDispatch, setLoadingDispatch] = useState(true)
   const [totalDispatchedAllTime, setTotalDispatchedAllTime] = useState(0)
   const [totalLeakAllTime, setTotalLeakAllTime] = useState(0)
+  const [totalInwardAllTime, setTotalInwardAllTime] = useState(0)
 
   // Today's date shows live current stock. Any past date shows that date's
   // frozen historical balance (via stock_balance_as_of), so picking an
@@ -104,6 +105,17 @@ export default function ClientDashboard() {
     loadAllTimeLeak()
   }, [])
 
+  // All-time cumulative raw stock inward volume (litres) — every batch
+  // ever logged, not scoped to the selected date.
+  useEffect(() => {
+    async function loadAllTimeInward() {
+      const { data } = await supabase.from('raw_stock_batches').select('total_units, skus(size_ml)')
+      const totalMl = (data || []).reduce((sum, r) => sum + r.total_units * (r.skus?.size_ml || 0), 0)
+      setTotalInwardAllTime(totalMl / 1000)
+    }
+    loadAllTimeInward()
+  }, [])
+
   const totalStock = useMemo(() => stock.reduce((sum, r) => sum + r.quantity, 0), [stock])
   const totalMl = useMemo(
     () => stock.reduce((sum, r) => sum + r.quantity * (r.skus?.size_ml || 0), 0),
@@ -153,6 +165,10 @@ export default function ClientDashboard() {
         <div className="stat-tile">
           <span className="stat-tile-label">Total volume leaked/damaged (all-time)</span>
           <span className="stat-tile-value">{totalLeakAllTime.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-tile-label">Total raw stock inward (all-time)</span>
+          <span className="stat-tile-value">{totalInwardAllTime.toLocaleString(undefined, { maximumFractionDigits: 2 })} L</span>
         </div>
         <div className="stat-tile">
           <span className="stat-tile-label">SKUs tracked</span>
